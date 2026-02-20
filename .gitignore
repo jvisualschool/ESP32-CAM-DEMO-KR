@@ -1,0 +1,9 @@
+.pio/
+.vscode/
+*.bin
+*.elf
+*.o
+*.d
+*.map
+update_header.py
+EOF
