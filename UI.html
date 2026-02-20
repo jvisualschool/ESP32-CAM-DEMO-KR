@@ -1,0 +1,1439 @@
+<!doctype html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ESP32 OV2640</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap');
+
+    body {
+      font-family: 'Outfit', -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #1e293b 0%, #0f172a 100%);
+      color: #f8fafc;
+      font-size: 14px;
+      margin: 0;
+      padding: 20px;
+      min-height: 100vh;
+    }
+
+    #logo {
+      margin-bottom: 20px;
+    }
+
+    #nav-toggle {
+      cursor: pointer;
+      display: inline-block;
+      padding: 10px 16px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      font-weight: 600;
+      color: #38bdf8;
+      backdrop-filter: blur(10px);
+    }
+
+    section.main {
+      display: flex;
+      flex-direction: column;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      margin-bottom: 15px;
+      padding: 0 5px;
+    }
+
+    #menu {
+      display: none;
+      flex-direction: column;
+      width: 340px;
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    #content {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      align-items: flex-start;
+    }
+
+    figure {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      max-width: 800px;
+      border-radius: 16px;
+      overflow: hidden;
+      background: rgba(0, 0, 0, 0.5);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      position: relative;
+    }
+
+    .header-title {
+      font-size: 26px;
+      font-weight: 800;
+      background: linear-gradient(to right, #38bdf8, #818cf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin: 0;
+      text-align: left;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+    }
+
+    #fps-counter {
+      position: absolute;
+      top: 15px;
+      right: 15px;
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(8px);
+      border: 2px solid #38bdf8;
+      color: #38bdf8;
+      padding: 4px 12px;
+      border-radius: 8px;
+      font-family: 'Outfit', sans-serif;
+      font-size: 16px;
+      font-weight: 800;
+      z-index: 1000;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.4);
+      pointer-events: none;
+      display: none;
+    }
+
+    #set-xclk-group .inline-button {
+      padding: 4px 10px;
+      font-size: 11px;
+      height: auto;
+      min-width: 50px;
+      margin-left: 8px;
+      flex: none;
+    }
+
+    figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      object-fit: contain;
+    }
+
+    @media (min-width: 800px) {
+      #content {
+        flex-wrap: nowrap;
+      }
+
+      #menu {
+        display: flex;
+      }
+
+      #nav-toggle-cb {
+        display: none;
+      }
+
+      #nav-toggle {
+        display: none;
+      }
+    }
+
+    #nav-toggle-cb:checked+#menu {
+      display: flex;
+    }
+
+    #nav-toggle-cb {
+      display: none;
+    }
+
+    .input-group {
+      display: flex;
+      align-items: center;
+      line-height: 24px;
+      margin: 6px 0;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    }
+
+    .input-group:last-child {
+      border-bottom: none;
+    }
+
+    .input-group>label {
+      min-width: 45%;
+      font-weight: 500;
+      color: #cbd5e1;
+    }
+
+    select,
+    input[type=text] {
+      flex-grow: 1;
+      padding: 6px 10px;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      color: #fff;
+      font-family: 'Outfit', sans-serif;
+      font-size: 13px;
+      outline: none;
+    }
+
+    select:focus,
+    input[type=text]:focus {
+      border-color: #38bdf8;
+    }
+
+    .range-min,
+    .range-max {
+      padding: 0 8px;
+      font-size: 12px;
+      color: #64748b;
+      font-weight: 600;
+    }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      width: 100%;
+      background: transparent;
+    }
+
+    input[type=range]:focus {
+      outline: none;
+    }
+
+    input[type=range]::-webkit-slider-runnable-track {
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      background: #38bdf8;
+      margin-top: -6px;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
+    }
+
+    .switch {
+      position: relative;
+      width: 44px;
+      height: 24px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: rgba(255, 255, 255, 0.1);
+      border-radius: 34px;
+      transition: .4s;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      border-radius: 50%;
+      transition: .4s;
+    }
+
+    input:checked+.slider {
+      background-color: #38bdf8;
+    }
+
+    input:checked+.slider:before {
+      transform: translateX(20px);
+    }
+
+    section#buttons {
+      display: flex;
+      gap: 10px;
+      margin: 0;
+      width: 300px;
+    }
+
+    button {
+      flex: 1;
+      padding: 12px;
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-family: 'Outfit', sans-serif;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 15px rgba(14, 165, 233, 0.4);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .save {
+      position: absolute;
+      right: 15px;
+      top: 15px;
+      background: rgba(0, 0, 0, 0.6);
+      padding: 6px 12px;
+      border-radius: 20px;
+      color: #fff;
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(4px);
+    }
+
+    .close {
+      position: absolute;
+      right: -15px;
+      top: -15px;
+      background: #ef4444;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      line-height: 30px;
+      text-align: center;
+      cursor: pointer;
+      display: none;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    /* 텍스트 크기 조절 */
+    h2 {
+      font-size: 18px;
+      font-weight: 600;
+      color: #e2e8f0;
+      margin-top: 0;
+    }
+
+
+    /* Modal Styles */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+      z-index: 1000;
+    }
+
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-content {
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 16px;
+      width: 90%;
+      max-width: 400px;
+      padding: 24px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+      transform: translateY(20px);
+      transition: transform 0.3s ease;
+      position: relative;
+    }
+
+    .modal-overlay.active .modal-content {
+      transform: translateY(0);
+    }
+
+    .modal-header {
+      font-size: 18px;
+      font-weight: 700;
+      color: #38bdf8;
+      margin-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .modal-body {
+      font-size: 14px;
+      color: #e2e8f0;
+      line-height: 1.6;
+    }
+
+    .modal-close-btn {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 20px;
+      cursor: pointer;
+      transition: color 0.2s;
+    }
+
+    .modal-close-btn:hover {
+      color: #f8fafc;
+    }
+
+    /* Help Icon */
+    .help-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: #38bdf8;
+      font-size: 9px;
+      font-weight: 800;
+      cursor: pointer;
+      margin-right: 8px;
+      transition: all 0.2s;
+      vertical-align: middle;
+      padding-bottom: 1px;
+      font-family: monospace;
+    }
+
+    .help-icon:hover {
+      background: rgba(56, 189, 248, 0.3);
+      transform: scale(1.1);
+    }
+
+    /* SysInfo Panel Styles */
+    .info-panel {
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      margin-top: 20px;
+      width: 100%;
+      box-sizing: border-box;
+      overflow: hidden;
+    }
+
+    .info-hdr {
+      background: rgba(0, 0, 0, 0.4);
+      padding: 12px 20px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    }
+
+    .info-item {
+      padding: 16px 20px;
+      border-right: 1px solid rgba(255, 255, 255, 0.05);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .info-key {
+      font-size: 11px;
+      color: #64748b;
+      text-transform: uppercase;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .info-val {
+      font-size: 16px;
+      font-weight: 700;
+      color: #38bdf8;
+    }
+  </style>
+</head>
+
+<body>
+  <section class="main">
+    <div class="top-bar">
+      <h1 class="header-title">ESP32-CAM Dashboard</h1>
+      <section id="buttons">
+        <button id="get-still">Get Still</button>
+        <button id="toggle-stream">Start Stream</button>
+      </section>
+    </div>
+    <div id="logo" style="display:none;">
+      <label for="nav-toggle-cb" id="nav-toggle">&#9776;&nbsp;&nbsp;Toggle OV2640 settings</label>
+    </div>
+    <div id="content">
+      <div id="sidebar">
+        <input type="checkbox" id="nav-toggle-cb" checked="checked">
+        <nav id="menu">
+
+
+          <section id="xclk-section" class="nothidden">
+            <div class="input-group" id="set-xclk-group">
+              <label for="set-xclk"><span class="help-icon"
+                  onclick="openModal('카메라 클럭 (XCLK)', '카메라 모듈에 공급되는 메인 클럭 속도입니다.<br>기본값은 20MHz이며, 값을 낮추면 발열이 줄어들 수 있으나 프레임 속도(FPS)가 감소합니다.')">i</span>
+                XCLK MHz</label>
+              <div class="text">
+                <input id="xclk" type="text" minlength="1" maxlength="2" size="2" value="12">
+              </div>
+              <button class="inline-button" id="set-xclk">Set</button>
+            </div>
+          </section>
+
+          <div class="input-group" id="framesize-group">
+            <label for="framesize"><span class="help-icon"
+                onclick="openModal('해상도 (Resolution)', '영상의 크기를 결정합니다.<br><br>• <b>UXGA~SVGA</b>: 고화질, 캡처용에 적합 (느림)<br>• <b>VGA~QVGA</b>: 일반 스트리밍용에 적합 (균형)<br>• <b>HQVGA 이하</b>: 빠른 스트리밍 우선 시 사용')">i</span>
+              Resolution</label>
+            <select id="framesize" class="default-action">
+              <!-- 2MP -->
+              <option value="15">UXGA(1600x1200)</option>
+              <option value="14">SXGA(1280x1024)</option>
+              <option value="13">HD(1280x720)</option>
+              <option value="12">XGA(1024x768)</option>
+              <option value="11">SVGA(800x600)</option>
+              <option value="10">VGA(640x480)</option>
+              <option value="9">HVGA(480x320)</option>
+              <option value="8">CIF(400x296)</option>
+              <!--option value="7">320x320</option--> <!-- Unsupported on ov2640 -->
+              <option value="6">QVGA(320x240)</option>
+              <option value="5">240x240</option>
+              <option value="4">HQVGA(240x176)</option>
+              <option value="3">QCIF(176x144)</option>
+              <option value="2">128x128</option>
+              <option value="1">QQVGA(160x120)</option>
+              <option value="0">96x96</option>
+            </select>
+          </div>
+          <div class="input-group" id="quality-group">
+            <label for="quality"><span class="help-icon"
+                onclick="openModal('JPEG 화질 (Quality)', '이미지의 압축률을 조절합니다. (숫자가 <b>작을수록 고화질</b>입니다)<br><br>일반적으로 10~14 세팅이 권장되며, 너무 낮게(고화질로) 설정하면 처리 속도가 느려지고 프레임이 깨질 수 있습니다.')">i</span>
+              Quality</label>
+            <div class="range-min">4</div>
+            <input type="range" id="quality" min="4" max="63" value="10" class="default-action">
+            <div class="range-max">63</div>
+          </div>
+          <div class="input-group" id="brightness-group">
+            <label for="brightness"><span class="help-icon"
+                onclick="openModal('밝기 (Brightness)', '카메라가 받아들이는 이미지의 전반적인 밝기를 조절합니다. (-2 ~ +2)')">i</span>
+              Brightness</label>
+            <div class="range-min">-2</div>
+            <input type="range" id="brightness" min="-2" max="2" value="0" class="default-action">
+            <div class="range-max">2</div>
+          </div>
+          <div class="input-group" id="contrast-group">
+            <label for="contrast"><span class="help-icon"
+                onclick="openModal('대비 (Contrast)', '이미지의 밝고 어두운 부분의 차이를 조절합니다. 높아질수록 색상이 더 선명해 보입니다.')">i</span>
+              Contrast</label>
+            <div class="range-min">-2</div>
+            <input type="range" id="contrast" min="-2" max="2" value="0" class="default-action">
+            <div class="range-max">2</div>
+          </div>
+          <div class="input-group" id="saturation-group">
+            <label for="saturation"><span class="help-icon"
+                onclick="openModal('채도 (Saturation)', '색상의 진하기를 조절합니다. 낮추면 흑백에 가까워지고, 높이면 색이 강렬해집니다.')">i</span>
+              Saturation</label>
+            <div class="range-min">-2</div>
+            <input type="range" id="saturation" min="-2" max="2" value="0" class="default-action">
+            <div class="range-max">2</div>
+          </div>
+          <div class="input-group" id="special_effect-group">
+            <label for="special_effect"><span class="help-icon"
+                onclick="openModal('특수 효과 (Special Effect)', '흑백, 붉은색 톤, 세피아 등 카메라 칩셋 자체 하드웨어 필터 효과를 적용합니다.')">i</span>
+              Special Effect</label>
+            <select id="special_effect" class="default-action">
+              <option value="0" selected="selected">No Effect</option>
+              <option value="1">Negative</option>
+              <option value="2">Grayscale</option>
+              <option value="3">Red Tint</option>
+              <option value="4">Green Tint</option>
+              <option value="5">Blue Tint</option>
+              <option value="6">Sepia</option>
+            </select>
+          </div>
+          <div class="input-group" id="awb-group">
+            <label for="awb"><span class="help-icon"
+                onclick="openModal('자동 화이트 밸런스 (AWB)', '<b>Auto White Balance (AWB)</b><br>빛의 색온도 변화에 맞춰 자동으로 흰색이 흰색으로 보이게 색상을 보정하는 기능입니다.')">i</span>
+              AWB</label>
+            <div class="switch">
+              <input id="awb" type="checkbox" class="default-action" checked="checked">
+              <label class="slider" for="awb"></label>
+            </div>
+          </div>
+          <div class="input-group" id="awb_gain-group">
+            <label for="awb_gain"><span class="help-icon"
+                onclick="openModal('자동 화이트 밸런스 (AWB)', '<b>Auto White Balance (AWB)</b><br>빛의 색온도 변화에 맞춰 자동으로 흰색이 흰색으로 보이게 색상을 보정하는 기능입니다.')">i</span>
+              AWB Gain</label>
+            <div class="switch">
+              <input id="awb_gain" type="checkbox" class="default-action" checked="checked">
+              <label class="slider" for="awb_gain"></label>
+            </div>
+          </div>
+          <div class="input-group" id="wb_mode-group">
+            <label for="wb_mode"><span class="help-icon"
+                onclick="openModal('화이트 밸런스 모드', '주변 조명 환경(맑음, 흐림, 사무실 형광등, 백열등 등)에 맞춰 강제로 색온도를 고정합니다. (AWB가 켜져있어야 작동합니다)')">i</span>
+              WB Mode</label>
+            <select id="wb_mode" class="default-action">
+              <option value="0" selected="selected">Auto</option>
+              <option value="1">Sunny</option>
+              <option value="2">Cloudy</option>
+              <option value="3">Office</option>
+              <option value="4">Home</option>
+            </select>
+          </div>
+          <div class="input-group" id="aec-group">
+            <label for="aec"><span class="help-icon"
+                onclick="openModal('자동 노출 (AEC Sensor)', '<b>Auto Exposure Control</b><br>카메라 센서가 밝기에 따라 빛을 받아들이는 시간(노출)을 자동으로 조절하도록 합니다.')">i</span>
+              AEC SENSOR</label>
+            <div class="switch">
+              <input id="aec" type="checkbox" class="default-action" checked="checked">
+              <label class="slider" for="aec"></label>
+            </div>
+          </div>
+          <div class="input-group" id="aec2-group">
+            <label for="aec2"><span class="help-icon"
+                onclick="openModal('AEC DSP 제어', '이미지 스그널 프로세서(DSP) 단계에서 추가적인 노출 연산을 허용할지 결정합니다.')">i</span> AEC
+              DSP</label>
+            <div class="switch">
+              <input id="aec2" type="checkbox" class="default-action" checked="checked">
+              <label class="slider" for="aec2"></label>
+            </div>
+          </div>
+          <div class="input-group" id="ae_level-group">
+            <label for="ae_level"><span class="help-icon"
+                onclick="openModal('자동 노출 레벨 (AE Level)', '자동 노출 기준점(타겟)을 조절합니다. 양수로 올리면 전체적으로 더 밝게 노출을 잡습니다.')">i</span>
+              AE Level</label>
+            <div class="range-min">-2</div>
+            <input type="range" id="ae_level" min="-2" max="2" value="0" class="default-action">
+            <div class="range-max">2</div>
+          </div>
+          <div class="input-group" id="aec_value-group">
+            <label for="aec_value"><span class="help-icon"
+                onclick="openModal('수동 노출 (Exposure Time)', '자동 노출(AEC)을 끄면 나타나는 값으로, 빛을 몇 단위 시간 동안 받을지 수동으로 고정합니다. (값이 클수록 화면 잔상이 남을 수 있습니다)')">i</span>
+              Exposure</label>
+            <div class="range-min">0</div>
+            <input type="range" id="aec_value" min="0" max="1200" value="204" class="default-action">
+            <div class="range-max">1200</div>
+          </div>
+          <div class="input-group" id="agc-group">
+            <label for="agc"><span class="help-icon"
+                onclick="openModal('자동 이득 제어 (AGC)', '<b>Auto Gain Control</b><br>어두운 환경에서 센서의 신호 증폭을 자동으로 제어해 화면을 밝게 유지합니다. (켜놓으면 노이즈가 생길 수 있습니다)')">i</span>
+              AGC</label>
+            <div class="switch">
+              <input id="agc" type="checkbox" class="default-action" checked="checked">
+              <label class="slider" for="agc"></label>
+            </div>
+          </div>
+          <div class="input-group hidden" id="agc_gain-group">
+            <label for="agc_gain"><span class="help-icon"
+                onclick="openModal('수동 이득 (Manual Gain)', '자동 이득(AGC) 기능을 끄면 수동으로 센서 증폭 배율(1x ~ 31x)을 고정할 수 있습니다.')">i</span>
+              Gain</label>
+            <div class="range-min">1x</div>
+            <input type="range" id="agc_gain" min="0" max="30" value="5" class="default-action">
+            <div class="range-max">31x</div>
+          </div>
+          <div class="input-group" id="gainceiling-group">
+            <label for="gainceiling"><span class="help-icon"
+                onclick="openModal('수동 이득 (Manual Gain)', '자동 이득(AGC) 기능을 끄면 수동으로 센서 증폭 배율(1x ~ 31x)을 고정할 수 있습니다.')">i</span>
+              Gain Ceiling</label>
+            <div class="range-min">2x</div>
+            <input type="range" id="gainceiling" min="0" max="6" value="0" class="default-action">
+            <div class="range-max">128x</div>
+          </div>
+          <div class="input-group" id="bpc-group">
+            <label for="bpc"><span class="help-icon"
+                onclick="openModal('불량 픽셀 보정 (BPC)', '<b>Bad Pixel Correction</b><br>센서의 불량 픽셀(흰점/검은점)을 주변 픽셀 정보로 채워주는 하드웨어 보정 기능입니다. 화면 노이즈 제거에 도움을 줍니다.')">i</span>
+              BPC</label>
+            <div class="switch">
+              <input id="bpc" type="checkbox" class="default-action">
+              <label class="slider" for="bpc"></label>
+            </div>
+          </div>
+          <div class="input-group" id="wpc-group">
+            <label for="wpc"><span class="help-icon"
+                onclick="openModal('화이트 픽셀 보정 (WPC)', '<b>White Pixel Correction</b><br>어두운 환경에서 과도하게 밝게 튀는 흰색 노이즈 픽셀을 자동으로 억제하는 기능입니다.')">i</span>
+              WPC</label>
+            <div class="switch">
+              <input id="wpc" type="checkbox" class="default-action" checked="checked">
+              <label class="slider" for="wpc"></label>
+            </div>
+          </div>
+          <div class="input-group" id="raw_gma-group">
+            <label for="raw_gma"><span class="help-icon"
+                onclick="openModal('감마 보정 (Raw GMA)', '<b>Gamma Correction</b><br>이미지의 중간 밝기 계조를 사람 눈에 맞게 자연스럽게 조절합니다. 끄면 명암비가 어색해질 수 있습니다.')">i</span>
+              Raw GMA</label>
+            <div class="switch">
+              <input id="raw_gma" type="checkbox" class="default-action" checked="checked">
+              <label class="slider" for="raw_gma"></label>
+            </div>
+          </div>
+          <div class="input-group" id="lenc-group">
+            <label for="lenc"><span class="help-icon"
+                onclick="openModal('렌즈 왜곡/음영 보정', '<b>Lens Correction (LENC)</b><br>광학 렌즈 특성상 가장자리가 어두워지는 현상(비네팅)을 밝게 보강해 주는 기능입니다. 가장자리가 약간 노이즈가 낄 수 있습니다.')">i</span>
+              Lens Correction</label>
+            <div class="switch">
+              <input id="lenc" type="checkbox" class="default-action" checked="checked">
+              <label class="slider" for="lenc"></label>
+            </div>
+          </div>
+          <div class="input-group" id="hmirror-group">
+            <label for="hmirror"><span class="help-icon"
+                onclick="openModal('좌우 반전 (H-Mirror)', '카메라 이미지를 좌우로 뒤집습니다. (거울 모드)')">i</span> H-Mirror</label>
+            <div class="switch">
+              <input id="hmirror" type="checkbox" class="default-action" checked="checked">
+              <label class="slider" for="hmirror"></label>
+            </div>
+          </div>
+          <div class="input-group" id="vflip-group">
+            <label for="vflip"><span class="help-icon"
+                onclick="openModal('상하 반전 (V-Flip)', '카메라 이미지를 상하로 뒤집습니다. 카메라 모듈이 거꾸로 설치되었을 때 사용합니다.')">i</span>
+              V-Flip</label>
+            <div class="switch">
+              <input id="vflip" type="checkbox" class="default-action" checked="checked">
+              <label class="slider" for="vflip"></label>
+            </div>
+          </div>
+          <div class="input-group" id="dcw-group">
+            <label for="dcw"><span class="help-icon"
+                onclick="openModal('컬러 바 테스트', '센서가 올바르게 작동하는지 확인하기 위해 실제 렌즈 화면 대신 컬러 패턴을 로드합니다.')">i</span> DCW
+              (Downsize EN)</label>
+            <div class="switch">
+              <input id="dcw" type="checkbox" class="default-action" checked="checked">
+              <label class="slider" for="dcw"></label>
+            </div>
+          </div>
+          <div class="input-group" id="colorbar-group">
+            <label for="colorbar">Color Bar</label>
+            <div class="switch">
+              <input id="colorbar" type="checkbox" class="default-action">
+              <label class="slider" for="colorbar"></label>
+            </div>
+          </div>
+          <div class="input-group" id="led-group">
+            <label for="led_intensity"><span class="help-icon"
+                onclick="openModal('플래시 밝기 (LED)', '카메라 모듈 전면의 LED 조명 밝기를 강제로 제어합니다. (0=꺼짐, 255=최대 밝기)')">i</span> LED
+              Intensity</label>
+            <div class="range-min">0</div>
+            <input type="range" id="led_intensity" min="0" max="255" value="0" class="default-action">
+            <div class="range-max">255</div>
+          </div>
+
+
+          <div style="display:none;" id="advanced-settings-wrapper">
+            <hr style="width:100%">
+            <label for="nav-toggle-reg" class="toggle-section-label">&#9776;&nbsp;&nbsp;Register Get/Set</label><input
+              type="checkbox" id="nav-toggle-reg" class="hidden toggle-section-button" checked="checked">
+            <section class="toggle-section">
+              <!--h4>Set Register</h4-->
+              <div class="input-group" id="set-reg-group">
+                <label for="set-reg">Reg, Mask, Value</label>
+                <div class="text">
+                  <input id="reg-addr" type="text" minlength="4" maxlength="6" size="6" value="0x111">
+                </div>
+                <div class="text">
+                  <input id="reg-mask" type="text" minlength="4" maxlength="4" size="4" value="0x80">
+                </div>
+                <div class="text">
+                  <input id="reg-value" type="text" minlength="4" maxlength="4" size="4" value="0x80">
+                </div>
+                <button class="inline-button" id="set-reg">Set</button>
+              </div>
+              <hr style="width:50%">
+              <!--h4>Get Register</h4-->
+              <div class="input-group" id="get-reg-group">
+                <label for="get-reg">Reg, Mask</label>
+                <div class="text">
+                  <input id="get-reg-addr" type="text" minlength="4" maxlength="6" size="6" value="0x111">
+                </div>
+                <div class="text">
+                  <input id="get-reg-mask" type="text" minlength="4" maxlength="6" size="6" value="0x80">
+                </div>
+                <button class="inline-button" id="get-reg">Get</button>
+              </div>
+              <div class="input-group">
+                <label for="get-reg-value">Value</label>
+                <div class="text">
+                  <span id="get-reg-value">0x1234</span>
+                </div>
+              </div>
+            </section>
+            <hr style="width:100%">
+            <label for="nav-toggle-2640pll" class="toggle-section-label">&#9776;&nbsp;&nbsp;CLK</label><input
+              type="checkbox" id="nav-toggle-2640pll" class="hidden toggle-section-button" checked="checked">
+            <section class="toggle-section">
+
+              <div class="input-group"><label for="2640pll1">CLK 2X</label>
+                <div class="switch"><input id="2640pll1" type="checkbox" class="reg-action" reg="0x111" offset="7"
+                    mask="0x01"><label class="slider" for="2640pll1"></label></div>
+              </div>
+
+              <div class="input-group"><label for="2640pll3">CLK DIV</label>
+                <div class="text">0<input id="2640pll3" type="text" minlength="1" maxlength="2" size="2" value="1"
+                    class="reg-action" reg="0x111" offset="0" mask="0x3f">63</div>
+              </div>
+              <div class="input-group"><label for="2640pll5">Auto PCLK</label>
+                <div class="switch"><input id="2640pll5" type="checkbox" class="reg-action" reg="0xd3" offset="7"
+                    mask="0x01"><label class="slider" for="2640pll5"></label></div>
+              </div>
+              <div class="input-group"><label for="2640pll4">PCLK DIV</label>
+                <div class="text">0<input id="2640pll4" type="text" minlength="1" maxlength="3" size="3" value="4"
+                    class="reg-action" reg="0xd3" offset="0" mask="0x7f">127</div>
+              </div>
+
+            </section>
+            <hr style="width:100%">
+            <label for="nav-toggle-win" class="toggle-section-label">&#9776;&nbsp;&nbsp;Window</label><input
+              type="checkbox" id="nav-toggle-win" class="hidden toggle-section-button" checked="checked">
+            <section class="toggle-section">
+
+              <div class="input-group">
+                <label for="start-x">Sensor Resolution</label><select id="start-x">
+                  <option value="2">CIF (400x296)</option>
+                  <option value="1">SVGA (800x600)</option>
+                  <option value="0" selected="selected">UXGA (1600x1200)</option>
+                </select>
+              </div>
+
+              <div class="input-group" id="set-offset-res-group">
+                <label for="offset-x">Offset</label>
+                <div class="text">
+                  X:<input id="offset-x" type="text" minlength="1" maxlength="3" size="6" value="400">
+                </div>
+                <div class="text">
+                  Y:<input id="offset-y" type="text" minlength="1" maxlength="3" size="6" value="300">
+                </div>
+              </div>
+              <div class="input-group" id="set-total-res-group">
+                <label for="total-x">Window Size</label>
+                <div class="text">
+                  X:<input id="total-x" type="text" minlength="1" maxlength="4" size="6" value="800">
+                </div>
+                <div class="text">
+                  Y:<input id="total-y" type="text" minlength="1" maxlength="4" size="6" value="600">
+                </div>
+              </div>
+              <div class="input-group" id="set-output-res-group">
+                <label for="output-x">Output Size</label>
+                <div class="text">
+                  X:<input id="output-x" type="text" minlength="1" maxlength="4" size="6" value="320">
+                </div>
+                <div class="text">
+                  Y:<input id="output-y" type="text" minlength="1" maxlength="4" size="6" value="240">
+                </div>
+              </div>
+              <button id="set-resolution">Set Resolution</button>
+            </section>
+
+
+
+          </div>
+        </nav>
+      </div>
+      <figure>
+        <div id="stream-container" class="image-container hidden">
+          <a id="save-still" href="#" class="button save" download="capture.jpg">Save</a>
+          <div class="close" id="close-stream">×</div>
+          <div id="fps-counter">FPS: 0</div>
+          <img id="stream" src="" crossorigin>
+        </div>
+        <!-- System Info Panel placed right under the stream -->
+        <div class="info-panel" id="sysInfoPanel">
+          <div class="info-hdr">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path
+                d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z">
+              </path>
+            </svg>
+            Hardware & System Information
+          </div>
+          <div class="info-grid">
+            <div class="info-item">
+              <div class="info-key">Device</div>
+              <div class="info-val">ESP32</div>
+            </div>
+            <div class="info-item">
+              <div class="info-key">Camera</div>
+              <div class="info-val" id="i-cam">--</div>
+            </div>
+            <div class="info-item">
+              <div class="info-key">CPU Freq</div>
+              <div class="info-val" id="i-cpu">--</div>
+            </div>
+            <div class="info-item">
+              <div class="info-key">Flash Size</div>
+              <div class="info-val" id="i-flash">--</div>
+            </div>
+            <div class="info-item">
+              <div class="info-key">PSRAM</div>
+              <div class="info-val" id="i-psram">--</div>
+            </div>
+            <div class="info-item">
+              <div class="info-key">Resolution</div>
+              <div class="info-val" id="i-res">--</div>
+            </div>
+            <div class="info-item">
+              <div class="info-key">JPEG Quality</div>
+              <div class="info-val" id="i-qua">--</div>
+            </div>
+            <div class="info-item">
+              <div class="info-key">IP Address</div>
+              <div class="info-val" id="i-ip">--</div>
+            </div>
+            <div class="info-item">
+              <div class="info-key">MAC Address</div>
+              <div class="info-val" id="i-mac">--</div>
+            </div>
+            <div class="info-item">
+              <div class="info-key">WiFi SSID</div>
+              <div class="info-val" id="i-ssid">--</div>
+            </div>
+            <div class="info-item">
+              <div class="info-key">Min Free Heap</div>
+              <div class="info-val" id="i-heap">--</div>
+            </div>
+            <div class="info-item">
+              <div class="info-key">Framework</div>
+              <div class="info-val">Arduino / ESP-IDF</div>
+            </div>
+          </div>
+        </div>
+      </figure>
+
+    </div>
+  </section>
+  <script>
+    document.addEventListener('DOMContentLoaded', function (event) {
+      var baseHost = document.location.origin
+      var streamUrl = 'http://' + document.location.hostname + ':81'
+
+      function fetchUrl(url, cb) {
+        fetch(url)
+          .then(function (response) {
+            if (response.status !== 200) {
+              cb(response.status, response.statusText);
+            } else {
+              response.text().then(function (data) {
+                cb(200, data);
+              }).catch(function (err) {
+                cb(-1, err);
+              });
+            }
+          })
+          .catch(function (err) {
+            cb(-1, err);
+          });
+      }
+
+      function setReg(reg, offset, mask, value, cb) {
+        //console.log('Set Reg', '0x'+reg.toString(16), offset, '0x'+mask.toString(16), '0x'+value.toString(16), '('+value+')');
+        value = (value & mask) << offset;
+        mask = mask << offset;
+        fetchUrl(`${baseHost}/reg?reg=${reg}&mask=${mask}&val=${value}`, cb);
+      }
+
+      function getReg(reg, offset, mask, cb) {
+        mask = mask << offset;
+        fetchUrl(`${baseHost}/greg?reg=${reg}&mask=${mask}`, function (code, txt) {
+          let value = 0;
+          if (code == 200) {
+            value = parseInt(txt);
+            value = (value & mask) >> offset;
+            txt = '' + value;
+          }
+          cb(code, txt);
+        });
+      }
+
+      function setXclk(xclk, cb) {
+        fetchUrl(`${baseHost}/xclk?xclk=${xclk}`, cb);
+      }
+
+      function setWindow(start_x, start_y, end_x, end_y, offset_x, offset_y, total_x, total_y, output_x, output_y, scaling, binning, cb) {
+        fetchUrl(`${baseHost}/resolution?sx=${start_x}&sy=${start_y}&ex=${end_x}&ey=${end_y}&offx=${offset_x}&offy=${offset_y}&tx=${total_x}&ty=${total_y}&ox=${output_x}&oy=${output_y}&scale=${scaling}&binning=${binning}`, cb);
+      }
+
+      const setRegButton = document.getElementById('set-reg')
+      setRegButton.onclick = () => {
+        let reg = parseInt(document.getElementById('reg-addr').value);
+        let mask = parseInt(document.getElementById('reg-mask').value);
+        let value = parseInt(document.getElementById('reg-value').value);
+
+        setReg(reg, 0, mask, value, function (code, txt) {
+          if (code != 200) {
+            alert('Error[' + code + ']: ' + txt);
+          }
+        });
+      }
+
+      const getRegButton = document.getElementById('get-reg')
+      getRegButton.onclick = () => {
+        let reg = parseInt(document.getElementById('get-reg-addr').value);
+        let mask = parseInt(document.getElementById('get-reg-mask').value);
+        let value = document.getElementById('get-reg-value');
+
+        getReg(reg, 0, mask, function (code, txt) {
+          if (code != 200) {
+            value.innerHTML = 'Error[' + code + ']: ' + txt;
+          } else {
+            value.innerHTML = '0x' + parseInt(txt).toString(16) + ' (' + txt + ')';
+          }
+        });
+      }
+
+      const setXclkButton = document.getElementById('set-xclk')
+      setXclkButton.onclick = () => {
+        let xclk = parseInt(document.getElementById('xclk').value);
+
+        setXclk(xclk, function (code, txt) {
+          if (code != 200) {
+            alert('Error[' + code + ']: ' + txt);
+          }
+        });
+      }
+
+      const setResButton = document.getElementById('set-resolution')
+      setResButton.onclick = () => {
+        let start_x = parseInt(document.getElementById('start-x').value);
+        let offset_x = parseInt(document.getElementById('offset-x').value);
+        let offset_y = parseInt(document.getElementById('offset-y').value);
+        let total_x = parseInt(document.getElementById('total-x').value);
+        let total_y = parseInt(document.getElementById('total-y').value);
+        let output_x = parseInt(document.getElementById('output-x').value);
+        let output_y = parseInt(document.getElementById('output-y').value);
+
+        setWindow(start_x, 0, 0, 0, offset_x, offset_y, total_x, total_y, output_x, output_y, false, false, function (code, txt) {
+          if (code != 200) {
+            alert('Error[' + code + ']: ' + txt);
+          }
+        });
+      }
+
+      const setRegValue = (el) => {
+        let reg = el.attributes.reg ? parseInt(el.attributes.reg.nodeValue) : 0;
+        let offset = el.attributes.offset ? parseInt(el.attributes.offset.nodeValue) : 0;
+        let mask = el.attributes.mask ? parseInt(el.attributes.mask.nodeValue) : 255;
+        let value = 0;
+        switch (el.type) {
+          case 'checkbox':
+            value = el.checked ? mask : 0;
+            break;
+          case 'range':
+          case 'text':
+          case 'select-one':
+            value = el.value;
+            break
+          default:
+            return;
+        }
+
+        setReg(reg, offset, mask, value, function (code, txt) {
+          if (code != 200) {
+            alert('Error[' + code + ']: ' + txt);
+          }
+        });
+      }
+
+      // Attach on change action for register elements
+      document
+        .querySelectorAll('.reg-action')
+        .forEach(el => {
+          if (el.type === 'text') {
+            el.onkeyup = function (e) {
+              if (e.keyCode == 13) {
+                setRegValue(el);
+              }
+            }
+          } else {
+            el.onchange = () => setRegValue(el)
+          }
+        })
+
+
+      const updateRegValue = (el, value, updateRemote) => {
+        let initialValue;
+        let offset = el.attributes.offset ? parseInt(el.attributes.offset.nodeValue) : 0;
+        let mask = (el.attributes.mask ? parseInt(el.attributes.mask.nodeValue) : 255) << offset;
+        value = (value & mask) >> offset;
+        if (el.type === 'checkbox') {
+          initialValue = el.checked
+          value = !!value
+          el.checked = value
+        } else {
+          initialValue = el.value
+          el.value = value
+        }
+      }
+
+
+      const printReg = (el) => {
+        let reg = el.attributes.reg ? parseInt(el.attributes.reg.nodeValue) : 0;
+        let offset = el.attributes.offset ? parseInt(el.attributes.offset.nodeValue) : 0;
+        let mask = el.attributes.mask ? parseInt(el.attributes.mask.nodeValue) : 255;
+        let value = 0;
+        switch (el.type) {
+          case 'checkbox':
+            value = el.checked ? mask : 0;
+            break;
+          case 'range':
+          case 'select-one':
+            value = el.value;
+            break
+          default:
+            return;
+        }
+        value = (value & mask) << offset;
+        return '0x' + reg.toString(16) + ', 0x' + value.toString(16);
+      }
+
+
+
+      const hide = el => {
+        el.classList.add('hidden')
+      }
+      const show = el => {
+        el.classList.remove('hidden')
+      }
+
+      const disable = el => {
+        el.classList.add('disabled')
+        el.disabled = true
+      }
+
+      const enable = el => {
+        el.classList.remove('disabled')
+        el.disabled = false
+      }
+
+      const updateValue = (el, value, updateRemote) => {
+        updateRemote = updateRemote == null ? true : updateRemote
+        let initialValue
+        if (el.type === 'checkbox') {
+          initialValue = el.checked
+          value = !!value
+          el.checked = value
+        } else {
+          initialValue = el.value
+          el.value = value
+        }
+
+        if (updateRemote && initialValue !== value) {
+          updateConfig(el);
+        } else if (!updateRemote) {
+          if (el.id === "aec") {
+            value ? hide(exposure) : show(exposure)
+          } else if (el.id === "agc") {
+            if (value) {
+              show(gainCeiling)
+              hide(agcGain)
+            } else {
+              hide(gainCeiling)
+              show(agcGain)
+            }
+          } else if (el.id === "awb_gain") {
+            value ? show(wb) : hide(wb)
+          } else if (el.id == "led_intensity") {
+            value > -1 ? show(ledGroup) : hide(ledGroup)
+          }
+        }
+      }
+
+      function updateConfig(el) {
+        let value
+        switch (el.type) {
+          case 'checkbox':
+            value = el.checked ? 1 : 0
+            break
+          case 'range':
+          case 'select-one':
+            value = el.value
+            break
+          case 'button':
+          case 'submit':
+            value = '1'
+            break
+          default:
+            return
+        }
+
+        const query = `${baseHost}/control?var=${el.id}&val=${value}`
+
+        fetch(query)
+          .then(response => {
+            console.log(`request to ${query} finished, status: ${response.status}`)
+            updateInfoPanel(); // Update panel immediately after config change
+          })
+          .catch(err => {
+            console.error(`Config update failed for ${el.id}:`, err);
+          })
+      }
+
+      document
+        .querySelectorAll('.close')
+        .forEach(el => {
+          el.onclick = () => {
+            hide(el.parentNode)
+          }
+        })
+
+      // read initial values
+      fetch(`${baseHost}/status`)
+        .then(function (response) {
+          return response.json()
+        })
+        .then(function (state) {
+          document
+            .querySelectorAll('.default-action')
+            .forEach(el => {
+              updateValue(el, state[el.id], false)
+            })
+          document
+            .querySelectorAll('.reg-action')
+            .forEach(el => {
+              let reg = el.attributes.reg ? parseInt(el.attributes.reg.nodeValue) : 0;
+              if (reg == 0) {
+                return;
+              }
+              updateRegValue(el, state['0x' + reg.toString(16)], false)
+            })
+        })
+
+      const view = document.getElementById('stream')
+      const viewContainer = document.getElementById('stream-container')
+      const stillButton = document.getElementById('get-still')
+      const streamButton = document.getElementById('toggle-stream')
+      const closeButton = document.getElementById('close-stream')
+      const saveButton = document.getElementById('save-still')
+      const ledGroup = document.getElementById('led-group')
+
+      let isStreaming = false;
+      const stopStream = () => {
+        isStreaming = false;
+        view.src = ""; // Stop MJPEG stream
+        streamButton.innerHTML = 'Start Stream'
+        hide(document.getElementById('fps-counter'))
+      }
+
+      let lastFrameTime = performance.now();
+      let frameCount = 0;
+      const fpsEl = document.getElementById('fps-counter');
+
+      view.onload = () => {
+        if (!isStreaming) return;
+        frameCount++;
+        const now = performance.now();
+        if (now >= lastFrameTime + 1000) {
+          fpsEl.innerText = `FPS: ${Math.round((frameCount * 1000) / (now - lastFrameTime))}`;
+          lastFrameTime = now;
+          frameCount = 0;
+        }
+      };
+
+      const startStream = () => {
+        isStreaming = true;
+        streamButton.innerHTML = 'Stop Stream'
+        show(fpsEl)
+        fpsEl.innerText = "CALC FPS...";
+
+        lastFrameTime = performance.now();
+        frameCount = 0;
+
+        show(viewContainer)
+        view.src = `${streamUrl}/stream`;
+      }
+
+      // Attach actions to buttons
+      stillButton.onclick = () => {
+        stopStream()
+        view.src = `${baseHost}/capture?_cb=${Date.now()}`
+        show(viewContainer)
+      }
+
+      closeButton.onclick = () => {
+        stopStream()
+        hide(viewContainer)
+      }
+
+      streamButton.onclick = () => {
+        const streamEnabled = streamButton.innerHTML === 'Stop Stream'
+        if (streamEnabled) {
+          stopStream()
+        } else {
+          startStream()
+        }
+      }
+
+      saveButton.onclick = () => {
+        var canvas = document.createElement("canvas");
+        canvas.width = view.width;
+        canvas.height = view.height;
+        document.body.appendChild(canvas);
+        var context = canvas.getContext('2d');
+        context.drawImage(view, 0, 0);
+        try {
+          var dataURL = canvas.toDataURL('image/jpeg');
+          saveButton.href = dataURL;
+          var d = new Date();
+          saveButton.download = d.getFullYear() + ("0" + (d.getMonth() + 1)).slice(-2) + ("0" + d.getDate()).slice(-2) + ("0" + d.getHours()).slice(-2) + ("0" + d.getMinutes()).slice(-2) + ("0" + d.getSeconds()).slice(-2) + ".jpg";
+        } catch (e) {
+          console.error(e);
+        }
+        canvas.parentNode.removeChild(canvas);
+      }
+
+
+      // Fetch sysinfo repeatedly
+      const fetchSysInfo = () => {
+        fetch(`${baseHost}/sysinfo`).then(r => r.json()).then(d => {
+          document.getElementById('i-cam').innerText = d.camera;
+          document.getElementById('i-cpu').innerText = d.cpu + ' MHz';
+          document.getElementById('i-flash').innerText = d.flash + ' MB';
+          document.getElementById('i-psram').innerText = d.psram + ' KB';
+          document.getElementById('i-ip').innerText = d.ip;
+          document.getElementById('i-mac').innerText = d.mac.toUpperCase();
+          document.getElementById('i-ssid').innerText = d.ssid;
+          document.getElementById('i-heap').innerText = d.min_heap + ' KB';
+        }).catch(e => console.log(e));
+      }
+
+      const updateInfoPanel = () => {
+        // Update resolution and quality from inputs immediately
+        const resSel = document.getElementById('framesize');
+        let resText = "--";
+        if (resSel && resSel.options && resSel.selectedIndex >= 0) {
+          resText = resSel.options[resSel.selectedIndex].text;
+        }
+        document.getElementById('i-res').innerText = resText;
+        const qInput = document.getElementById('quality');
+        if (qInput) document.getElementById('i-qua').innerText = qInput.value;
+      }
+
+      setInterval(() => {
+        fetchSysInfo();
+      }, 60000);
+
+      fetchSysInfo();
+      updateInfoPanel();
+      // Attach default on change action
+      document
+        .querySelectorAll('.default-action')
+        .forEach(el => {
+          el.onchange = () => updateConfig(el)
+        })
+
+      // Custom actions
+      // Gain
+      const agc = document.getElementById('agc')
+      const agcGain = document.getElementById('agc_gain-group')
+      const gainCeiling = document.getElementById('gainceiling-group')
+      agc.onchange = () => {
+        updateConfig(agc)
+        if (agc.checked) {
+          show(gainCeiling)
+          hide(agcGain)
+        } else {
+          hide(gainCeiling)
+          show(agcGain)
+        }
+      }
+
+      // Exposure
+      const aec = document.getElementById('aec')
+      const exposure = document.getElementById('aec_value-group')
+      aec.onchange = () => {
+        updateConfig(aec)
+        aec.checked ? hide(exposure) : show(exposure)
+      }
+
+      // AWB
+      const awb = document.getElementById('awb_gain')
+      const wb = document.getElementById('wb_mode-group')
+      awb.onchange = () => {
+        updateConfig(awb)
+        awb.checked ? show(wb) : hide(wb)
+      }
+
+      // Detection and framesize
+      const framesize = document.getElementById('framesize')
+
+      framesize.onchange = () => {
+        if (isStreaming) {
+          stopStream();
+          updateConfig(framesize)
+          setTimeout(startStream, 500);
+        } else {
+          updateConfig(framesize)
+        }
+      }
+    })
+
+  </script>
+
+  <!-- Dynamic Help Modal -->
+  <div class="modal-overlay" id="helpModal" onclick="closeModal(event)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <button class="modal-close-btn" onclick="closeModal(event)">&times;</button>
+      <div class="modal-header" id="modalTitle">Title</div>
+      <div class="modal-body" id="modalDesc">Description</div>
+    </div>
+  </div>
+
+  <script>
+    function openModal(title, desc) {
+      document.getElementById('modalTitle').innerText = title;
+      document.getElementById('modalDesc').innerHTML = desc;
+      document.getElementById('helpModal').classList.add('active');
+    }
+    function closeModal(e) {
+      if (e) e.stopPropagation();
+      document.getElementById('helpModal').classList.remove('active');
+    }
+  </script>
+</body>
+
+</html>
