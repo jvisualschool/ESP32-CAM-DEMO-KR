@@ -35,6 +35,7 @@
 
 int led_duty = 0;
 bool isStreaming = false;
+float current_fps = 0.0;
 
 #endif
 
@@ -285,13 +286,10 @@ static esp_err_t stream_handler(httpd_req_t *req) {
     frame_time /= 1000;
 #if ARDUHAL_LOG_LEVEL >= ARDUHAL_LOG_LEVEL_INFO
     uint32_t avg_frame_time = ra_filter_run(&ra_filter, frame_time);
+    current_fps = 1000.0 / avg_frame_time;
+#else
+    current_fps = 1000.0 / frame_time;
 #endif
-    /* 
-    log_i(
-      "MJPG: %uB %ums (%.1ffps), AVG: %ums (%.1ffps)", (uint32_t)(_jpg_buf_len), (uint32_t)frame_time, 1000.0 / (uint32_t)frame_time, avg_frame_time,
-      1000.0 / avg_frame_time
-    );
-    */
   }
 
 #if defined(LED_GPIO_NUM)
@@ -673,6 +671,14 @@ static esp_err_t index_handler(httpd_req_t *req) {
 }
 
 
+static esp_err_t fps_handler(httpd_req_t *req) {
+    char val[16];
+    snprintf(val, 16, "%.1f", current_fps);
+    httpd_resp_set_type(req, "text/plain");
+    httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
+    return httpd_resp_send(req, val, strlen(val));
+}
+
 static esp_err_t sysinfo_handler(httpd_req_t *req) {
     char json_response[512];
     sensor_t * s = esp_camera_sensor_get();
@@ -861,6 +867,13 @@ void startCameraServer() {
     .handler   = favicon_handler,
     .user_ctx  = NULL
   };
+    httpd_uri_t fps_uri = {
+        .uri       = "/fps",
+        .method    = HTTP_GET,
+        .handler   = fps_handler,
+        .user_ctx  = NULL
+    };
+    httpd_register_uri_handler(camera_httpd, &fps_uri);
     httpd_register_uri_handler(camera_httpd, &sysinfo_uri);
     httpd_register_uri_handler(camera_httpd, &favicon_uri);
     httpd_register_uri_handler(camera_httpd, &index_uri);
