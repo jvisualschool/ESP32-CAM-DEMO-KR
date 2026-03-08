@@ -10,8 +10,9 @@
 // ===========================
 // Enter your WiFi credentials
 // ===========================
-const char *ssid = "MIHO-2.4G";
-const char *password = "20140312";
+#include "secrets.h"
+const char *ssid = WIFI_SSID;
+const char *password = WIFI_PASSWORD;
 
 void startCameraServer();
 void setupLedFlash();

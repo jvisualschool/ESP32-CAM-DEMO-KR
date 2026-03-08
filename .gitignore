@@ -1,3 +1,4 @@
+.DS_Store
 .pio/
 .vscode/
 *.bin
@@ -5,5 +6,5 @@
 *.o
 *.d
 *.map
+include/secrets.h
 update_header.py
-EOF
